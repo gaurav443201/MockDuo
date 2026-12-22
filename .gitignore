@@ -1,0 +1,14 @@
+# Local reference repositories (third-party source kept out of MockDuo repo)
+/reference/
+
+# Environment variables & secrets (NEVER commit .env.local)
+.env
+.env.local
+.env.*.local
+**/.env
+**/.env.local
+**/.env.*.local
+
+# OS / IDE
+.DS_Store
+Thumbs.db
