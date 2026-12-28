@@ -11,19 +11,14 @@ applications:
         build:
           commands:
             - set +x
-            - env | grep -E '^(NEXT_PUBLIC_SUPABASE_URL|NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY|OPENAI_MODEL|LIVEKIT_URL|LIVEKIT_API_KEY|CODE_RUNNER_URL|JUDGE0_API_URL|JUDGE0_API_HOST|DAILY_CODE_RUN_LIMIT|DAILY_AI_SESSION_LIMIT|DAILY_AI_CALL_CAP)=' > .env.production || true
             - |
-              if [ -n "$secrets" ]; then
-                node -e "const s = JSON.parse(process.env.secrets || '{}'); const fs = require('fs'); fs.appendFileSync('.env.production', Object.entries(s).map(([k, v]) => k + '=' + String(v)).join('\n') + '\n');"
-              else
-                env | grep -E '^(SUPABASE_SERVICE_ROLE_KEY|OPENAI_API_KEY|LIVEKIT_API_SECRET|DEEPGRAM_API_KEY|CODE_RUNNER_API_KEY|JUDGE0_API_KEY)=' >> .env.production || true
-              fi
+              node -e "const fs=require('fs'),nl=String.fromCharCode(10);const m=new Map();const keys=['NEXT_PUBLIC_SUPABASE_URL','NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY','OPENAI_MODEL','LIVEKIT_URL','LIVEKIT_API_KEY','CODE_RUNNER_URL','JUDGE0_API_URL','JUDGE0_API_HOST','DAILY_CODE_RUN_LIMIT','DAILY_AI_SESSION_LIMIT','DAILY_AI_CALL_CAP','SUPABASE_SERVICE_ROLE_KEY','OPENAI_API_KEY','LIVEKIT_API_SECRET','DEEPGRAM_API_KEY','CODE_RUNNER_API_KEY','JUDGE0_API_KEY'];for(const k of keys){if(process.env[k])m.set(k,process.env[k]);}if(process.env.secrets){try{for(const[k,v]of Object.entries(JSON.parse(process.env.secrets)))m.set(k,String(v));}catch(e){console.error('secrets parse error',e.message);}}const out=[...m.entries()].map(([k,v])=>k+'='+v).join(nl)+nl;fs.writeFileSync('.env.production',out);console.log('Configured env keys:',[...m.keys()].join(','));"
             - npm run build
       artifacts:
-        baseDirectory: web/.next
+        baseDirectory: .next
         files:
           - '**/*'
       cache:
         paths:
-          - web/node_modules/**/*
-          - web/.next/cache/**/*
+          - node_modules/**/*
+          - .next/cache/**/*

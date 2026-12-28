@@ -7,7 +7,7 @@ This guide walks you step by step through deploying **MockDuo** (from the `web/`
 ## Before You Start: Verified Compatibility Check
 
 - **Next.js version:** `16.5.3` (in `web/package.json`), which meets AWS Amplify's **Next.js 16.2+** requirement for native `src/proxy.ts` support on SSR compute.
-- **Monorepo / subfolder layout:** Because your Next.js app lives inside `MockDuo/web/` instead of the repository root, Amplify needs `appRoot: web` inside `amplify.yml` and `AMPLIFY_MONOREPO_APP_ROOT=web` in Console environment variables.
+- **Monorepo / subfolder layout:** Because your Next.js app lives inside `MockDuo/web/` instead of the repository root, Amplify needs `appRoot: web` inside `amplify.yml` and `AMPLIFY_MONOREPO_APP_ROOT=web` in Console environment variables (with `baseDirectory: .next` relative to `appRoot: web`).
 
 ---
 
@@ -64,24 +64,19 @@ Before pushing anything, double-check that local `.env*` files and the third-par
            build:
              commands:
                - set +x
-               - env | grep -E '^(NEXT_PUBLIC_SUPABASE_URL|NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY|OPENAI_MODEL|LIVEKIT_URL|LIVEKIT_API_KEY|CODE_RUNNER_URL|JUDGE0_API_URL|JUDGE0_API_HOST|DAILY_CODE_RUN_LIMIT|DAILY_AI_SESSION_LIMIT|DAILY_AI_CALL_CAP)=' > .env.production || true
                - |
-                 if [ -n "$secrets" ]; then
-                   node -e "const s = JSON.parse(process.env.secrets || '{}'); const fs = require('fs'); fs.appendFileSync('.env.production', Object.entries(s).map(([k, v]) => k + '=' + String(v)).join('\n') + '\n');"
-                 else
-                   env | grep -E '^(SUPABASE_SERVICE_ROLE_KEY|OPENAI_API_KEY|LIVEKIT_API_SECRET|DEEPGRAM_API_KEY|CODE_RUNNER_API_KEY|JUDGE0_API_KEY)=' >> .env.production || true
-                 fi
+                 node -e "const fs=require('fs'),nl=String.fromCharCode(10);const m=new Map();const keys=['NEXT_PUBLIC_SUPABASE_URL','NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY','OPENAI_MODEL','LIVEKIT_URL','LIVEKIT_API_KEY','CODE_RUNNER_URL','JUDGE0_API_URL','JUDGE0_API_HOST','DAILY_CODE_RUN_LIMIT','DAILY_AI_SESSION_LIMIT','DAILY_AI_CALL_CAP','SUPABASE_SERVICE_ROLE_KEY','OPENAI_API_KEY','LIVEKIT_API_SECRET','DEEPGRAM_API_KEY','CODE_RUNNER_API_KEY','JUDGE0_API_KEY'];for(const k of keys){if(process.env[k])m.set(k,process.env[k]);}if(process.env.secrets){try{for(const[k,v]of Object.entries(JSON.parse(process.env.secrets)))m.set(k,String(v));}catch(e){console.error('secrets parse error',e.message);}}const out=[...m.entries()].map(([k,v])=>k+'='+v).join(nl)+nl;fs.writeFileSync('.env.production',out);console.log('Configured env keys:',[...m.keys()].join(','));"
                - npm run build
          artifacts:
-           baseDirectory: web/.next
+           baseDirectory: .next
            files:
              - '**/*'
          cache:
            paths:
-             - web/node_modules/**/*
-             - web/.next/cache/**/*
+             - node_modules/**/*
+             - .next/cache/**/*
    ```
-   *(Important: commands in `preBuild`/`build` execute inside `web/`, while `baseDirectory` and `cache.paths` point from repo root (`web/.next`). Keeping `set +x` avoids printing your keys in logs while making them available to Next.js Server Components and `/api/*` routes at runtime.)*
+   *(Important: when `appRoot: web` and `AMPLIFY_MONOREPO_APP_ROOT=web` are set, commands, `baseDirectory: .next`, and `cache.paths` all run relative to `web/`. Keeping `set +x` avoids printing secret values in logs while still confirming which key names were written to `.env.production`.)*
 3. On GitHub, create a **Private** repository named `MockDuo`.
 4. Commit and push cleanly (never adding `.env.local` or `reference/`):
    ```powershell
