@@ -28,6 +28,7 @@ import {
   type Profile,
   type SessionSetup,
 } from "@/types/database";
+import { formatDateTimeUtc, formatDateUtc } from "@/lib/utils";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -436,7 +437,7 @@ export default async function DashboardPage() {
                         </span>
                       </div>
                       <p className="text-xs text-muted-foreground">
-                        {new Date(setup.created_at).toLocaleString()}
+                        {formatDateTimeUtc(setup.created_at)}
                       </p>
                     </div>
 
@@ -523,7 +524,7 @@ export default async function DashboardPage() {
                     <p className="text-xs text-muted-foreground">
                       {rep.points_earned}/{rep.points_possible} pts &middot;{" "}
                       {rep.total_questions} question(s) &middot;{" "}
-                      {new Date(rep.created_at).toLocaleDateString()}
+                      {formatDateUtc(rep.created_at)}
                     </p>
                   </div>
 

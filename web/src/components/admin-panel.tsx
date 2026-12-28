@@ -31,7 +31,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { cn } from "@/lib/utils";
+import { cn, formatDateTimeUtc } from "@/lib/utils";
 
 interface AdminQuestionItem {
   id: string;
@@ -462,7 +462,7 @@ export function AdminPanel({ currentAdminId }: { currentAdminId: string }) {
                       </span>
                     </div>
                     <span className="text-xs text-muted-foreground">
-                      {new Date(flag.created_at).toLocaleString()}
+                      {formatDateTimeUtc(flag.created_at)}
                     </span>
                   </div>
 

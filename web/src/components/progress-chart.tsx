@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { TrendingUp } from "lucide-react";
+import { formatDateUtc, formatShortDateUtc } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import {
   Card,
@@ -192,10 +193,7 @@ export function ProgressChart({ points }: { points: ProgressPoint[] }) {
                     fontSize="9"
                     fill="#64748b"
                   >
-                    {new Date(pt.createdAt).toLocaleDateString(undefined, {
-                      month: "short",
-                      day: "numeric",
-                    })}
+                    {formatShortDateUtc(pt.createdAt)}
                   </text>
                 </g>
               );
@@ -206,7 +204,7 @@ export function ProgressChart({ points }: { points: ProgressPoint[] }) {
         <div className="min-h-[24px] text-xs text-muted-foreground">
           {hovered ? (
             <span className="font-medium text-foreground">
-              {new Date(hovered.createdAt).toLocaleDateString()} &middot;{" "}
+              {formatDateUtc(hovered.createdAt)} &middot;{" "}
               {hovered.domain} ({hovered.level},{" "}
               {hovered.sessionMode === "ai" ? "AI" : "Human"}) &middot;{" "}
               <strong>{hovered.score}%</strong>

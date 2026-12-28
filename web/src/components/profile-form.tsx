@@ -37,7 +37,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { cn } from "@/lib/utils";
+import { cn, formatDateTimeUtc } from "@/lib/utils";
 
 interface ProfileFormProps {
   userId: string;
@@ -639,7 +639,7 @@ export function ProfileForm({
                       </p>
                       <p className="text-xs text-muted-foreground">
                         {resumeUpdatedAt
-                          ? `Uploaded ${new Date(resumeUpdatedAt).toLocaleString()}`
+                          ? `Uploaded ${formatDateTimeUtc(resumeUpdatedAt)}`
                           : "Stored privately"}
                       </p>
                     </div>
