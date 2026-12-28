@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Select,
   SelectContent,
@@ -95,6 +96,12 @@ export function ProfileForm({
   const [year, setYear] = useState(initialProfile?.year || "");
   const [skills, setSkills] = useState<string[]>(initialProfile?.skills || []);
   const [skillInput, setSkillInput] = useState("");
+  const [hideLeaderboardName, setHideLeaderboardName] = useState<boolean>(
+    Boolean(initialProfile?.hide_leaderboard_name),
+  );
+  const [resumeScanWarning, setResumeScanWarning] = useState<string | null>(
+    null,
+  );
 
   const [resumePath, setResumePath] = useState<string | null>(
     initialProfile?.resume_path || null,
@@ -162,6 +169,7 @@ export function ProfileForm({
           college: college.trim(),
           year,
           skills,
+          hide_leaderboard_name: hideLeaderboardName,
         },
         { onConflict: "id" },
       );
@@ -233,7 +241,27 @@ export function ProfileForm({
       setResumePath(objectPath);
       setResumeFilename(file.name);
       setResumeUpdatedAt(nowIso);
-      setSuccess("Resume uploaded privately to your account.");
+      setResumeScanWarning(null);
+
+      // Verify PDF contains selectable text (warns cleanly if scanned image PDF)
+      const checkRes = await fetch("/api/profile/resume-check", {
+        method: "POST",
+      }).catch(() => null);
+      const checkData = (await checkRes?.json().catch(() => null)) as {
+        readable?: boolean;
+        warning?: string | null;
+      } | null;
+
+      if (checkData && checkData.readable === false && checkData.warning) {
+        setResumeScanWarning(checkData.warning);
+        setSuccess(
+          "Resume PDF uploaded privately, but readable text was not detected (see notice below).",
+        );
+      } else {
+        setSuccess(
+          "Resume uploaded privately. Personal contact details are automatically stripped before any AI resume questions.",
+        );
+      }
       router.refresh();
     } catch {
       setError("Failed to upload resume. Please try again.");
@@ -491,6 +519,26 @@ export function ProfileForm({
                   </div>
                 </div>
 
+                <label className="flex items-start gap-3 rounded-xl border border-border bg-muted/25 p-3.5 text-sm cursor-pointer">
+                  <Checkbox
+                    checked={hideLeaderboardName}
+                    onCheckedChange={(checked) =>
+                      setHideLeaderboardName(checked === true)
+                    }
+                    className="mt-0.5"
+                  />
+                  <span>
+                    <span className="font-medium text-foreground">
+                      Hide my name on leaderboards
+                    </span>
+                    <span className="mt-0.5 block text-xs text-muted-foreground">
+                      When enabled, the server displays you as{" "}
+                      <strong>Anonymous Student</strong> with no college name on
+                      public leaderboards.
+                    </span>
+                  </span>
+                </label>
+
                 <div className="flex justify-end border-t border-border pt-4">
                   <Button
                     type="submit"
@@ -570,6 +618,15 @@ export function ProfileForm({
             </CardHeader>
 
             <CardContent className="space-y-4">
+              {resumeScanWarning && (
+                <Alert variant="warning">
+                  <AlertCircle className="h-4 w-4" />
+                  <AlertDescription className="text-xs leading-relaxed">
+                    {resumeScanWarning}
+                  </AlertDescription>
+                </Alert>
+              )}
+
               {resumePath && (
                 <div className="space-y-3 rounded-xl border border-border bg-muted/30 p-4">
                   <div className="flex items-start gap-3">

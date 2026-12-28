@@ -34,13 +34,13 @@ The same pair counts once a week.
 
 ## Stack
 Next.js, TypeScript, Tailwind, shadcn/ui, Supabase, LiveKit,
-Monaco with Yjs, Judge0 (later).
+Monaco with Yjs, Judge0 / OnlineCompiler.io.
 
 ## Rules you must follow
 - Never send model answers or marks to P1's browser during an interview.
 - Enable Row Level Security on every Supabase table.
 - Keep secret keys on the server, in .env.local. Never commit that file.
-- Run student code only in Judge0, never on our own server.
+- Run student code only in Judge0 or OnlineCompiler.io, never on our own server.
 - Ask consent before transcribing. Do not save video.
 - Build one phase at a time. Ask before adding a new package.
 - Explain changes in simple English and tell me how to test them.

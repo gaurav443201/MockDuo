@@ -1,6 +1,7 @@
 import Link from "next/link";
 import {
   ArrowRight,
+  Award,
   BookOpen,
   Brain,
   Camera,
@@ -15,16 +16,19 @@ import {
   Mic,
   ShieldCheck,
   UserCheck,
+  Video,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 import {
   DOMAINS,
   type Domain,
+  type InterviewReportSummary,
   type Level,
   type Profile,
   type SessionSetup,
 } from "@/types/database";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -34,6 +38,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { ProgressChart, type ProgressPoint } from "@/components/progress-chart";
 
 const DOMAIN_META: Record<
   Domain,
@@ -81,20 +86,54 @@ export default async function DashboardPage() {
     return null;
   }
 
-  const [{ data: profileData }, { data: setupsData }, { data: questionsData }] =
-    await Promise.all([
-      supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
-      supabase
-        .from("session_setups")
-        .select("*")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: false })
-        .limit(5),
-      supabase.from("questions").select("domain, level"),
-    ]);
+  const [
+    { data: profileData },
+    { data: setupsData },
+    { data: questionsData },
+    { data: activeSessionData },
+    { data: reportsData },
+    { data: p1ProgressData },
+  ] = await Promise.all([
+    supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
+    supabase
+      .from("session_setups")
+      .select("*")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(5),
+    supabase.from("questions").select("domain, level"),
+    supabase
+      .from("interview_sessions")
+      .select("id, domain, level, status, disconnect_hold_until")
+      .or(`p1_id.eq.${user.id},p2_id.eq.${user.id}`)
+      .in("status", ["active", "paused_disconnect"])
+      .order("started_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    supabase
+      .from("interview_reports")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(5),
+    supabase
+      .from("interview_reports")
+      .select("session_id, domain, level, session_mode, readiness_score, created_at")
+      .eq("p1_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(12),
+  ]);
 
   const profile = profileData as Profile | null;
   const recentSetups = (setupsData ?? []) as SessionSetup[];
+  const recentReports = (reportsData ?? []) as InterviewReportSummary[];
+  const progressPoints: ProgressPoint[] = (p1ProgressData ?? []).map((row) => ({
+    sessionId: row.session_id,
+    domain: row.domain,
+    level: row.level,
+    sessionMode: row.session_mode === "ai" ? "ai" : "peer",
+    score: row.readiness_score,
+    createdAt: row.created_at,
+  }));
 
   const displayName =
     profile?.full_name?.trim() ||
@@ -133,12 +172,37 @@ export default async function DashboardPage() {
 
   return (
     <div className="space-y-6">
+      {activeSessionData && (
+        <Alert variant="warning">
+          <Video className="h-4 w-4" />
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+            <div>
+              <AlertTitle>
+                You have an ongoing {activeSessionData.domain} (
+                {activeSessionData.level}) interview
+              </AlertTitle>
+              <AlertDescription>
+                {activeSessionData.status === "paused_disconnect"
+                  ? "The room is on a 2-minute disconnect hold. Rejoin now to continue."
+                  : "Your live interview room is active."}
+              </AlertDescription>
+            </div>
+            <Button size="sm" asChild className="shrink-0">
+              <Link href={`/room/${activeSessionData.id}`}>
+                Rejoin room
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </Button>
+          </div>
+        </Alert>
+      )}
+
       {/* Hero Banner */}
       <section className="bg-hero-grid overflow-hidden rounded-2xl border border-border bg-card p-5 shadow-xs sm:p-7">
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
           <div className="max-w-2xl space-y-3">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="default">Phase 1 · Workspace</Badge>
+              <Badge variant="default">Live Peer &amp; AI Ready</Badge>
               {profile?.college && (
                 <Badge variant="outline" className="bg-card">
                   <GraduationCap className="h-3.5 w-3.5 text-primary" />
@@ -171,6 +235,12 @@ export default async function DashboardPage() {
                 <Mic className="h-4 w-4" />
                 Start interview
                 <ArrowRight className="h-4 w-4" />
+              </Link>
+            </Button>
+            <Button size="lg" variant="outline" asChild className="bg-card">
+              <Link href="/leaderboards">
+                <Award className="h-4 w-4" />
+                Leaderboards
               </Link>
             </Button>
             <Button size="lg" variant="outline" asChild className="bg-card">
@@ -393,6 +463,82 @@ export default async function DashboardPage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Readiness Score Progress Graph */}
+      <ProgressChart points={progressPoints} />
+
+      {/* Past Interview Reports */}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                <Award className="h-5 w-5 text-primary" />
+                Recent Interview Reports
+              </CardTitle>
+              <CardDescription className="mt-1">
+                Review your readiness score, answers, model answers, and skipped
+                questions after completed interviews.
+              </CardDescription>
+            </div>
+            <Badge variant="outline">{recentReports.length} completed</Badge>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {recentReports.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-border bg-muted/20 p-6 text-center text-sm text-muted-foreground">
+              No completed interviews yet. Start an interview from Setup to see
+              your report here.
+            </p>
+          ) : (
+            <div className="grid gap-3 md:grid-cols-2">
+              {recentReports.map((rep) => (
+                <Link
+                  key={rep.id}
+                  href={`/reports/${rep.session_id}`}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/15 p-4 transition-colors hover:bg-accent/40"
+                >
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold text-foreground">
+                        {rep.domain} &middot; {rep.level}
+                      </span>
+                      {rep.session_mode === "ai" && (
+                        <Badge variant="secondary" className="text-[11px]">
+                          AI
+                        </Badge>
+                      )}
+                      <Badge
+                        variant={
+                          rep.result_band === "Interview ready"
+                            ? "success"
+                            : rep.result_band === "Almost ready"
+                              ? "warning"
+                              : "outline"
+                        }
+                      >
+                        {rep.result_band}
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      {rep.points_earned}/{rep.points_possible} pts &middot;{" "}
+                      {rep.total_questions} question(s) &middot;{" "}
+                      {new Date(rep.created_at).toLocaleDateString()}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <span className="text-lg font-bold text-foreground">
+                      {rep.readiness_score}%
+                    </span>
+                    <ArrowRight className="h-4 w-4 text-muted-foreground" />
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Practice Domains Grid */}
       <section className="space-y-4">

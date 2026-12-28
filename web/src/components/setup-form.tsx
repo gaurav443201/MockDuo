@@ -2,11 +2,10 @@
 
 import { useCallback, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   AlertCircle,
-  ArrowRight,
   Brain,
-  CheckCircle2,
   Code2,
   Globe,
   Loader2,
@@ -24,7 +23,7 @@ import {
   type SessionRole,
 } from "@/types/database";
 import { MediaTest, type MediaTestStatus } from "@/components/media-test";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -82,6 +81,7 @@ const LEVEL_POINTS: Record<Level, string> = {
 };
 
 export function SetupForm({ userId, initialDomain }: SetupFormProps) {
+  const router = useRouter();
   const [role, setRole] = useState<SessionRole>("P1");
   const [domain, setDomain] = useState<Domain>(initialDomain ?? "DSA");
   const [level, setLevel] = useState<Level>("Easy");
@@ -93,7 +93,6 @@ export function SetupForm({ userId, initialDomain }: SetupFormProps) {
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [savedSetupId, setSavedSetupId] = useState<string | null>(null);
 
   const handleMediaStatusChange = useCallback((status: MediaTestStatus) => {
     setMediaStatus(status);
@@ -113,7 +112,7 @@ export function SetupForm({ userId, initialDomain }: SetupFormProps) {
     setSubmitting(true);
     try {
       const supabase = createClient();
-      const { data, error: insertError } = await supabase
+      const { data: setupData, error: insertError } = await supabase
         .from("session_setups")
         .insert({
           user_id: userId,
@@ -128,95 +127,46 @@ export function SetupForm({ userId, initialDomain }: SetupFormProps) {
         .select("id")
         .single();
 
-      if (insertError) {
-        setError(insertError.message);
+      if (insertError || !setupData) {
+        setError(insertError?.message || "Could not save your setup.");
         return;
       }
 
-      setSavedSetupId(data.id);
+      const queueResponse = await fetch("/api/queue", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ setupId: setupData.id }),
+      });
+
+      const queueResult = (await queueResponse.json().catch(() => null)) as {
+        matched?: boolean;
+        queueId?: string;
+        sessionId?: string;
+        error?: string;
+      } | null;
+
+      if (!queueResponse.ok || !queueResult) {
+        setError(queueResult?.error || "Could not enter the matching queue.");
+        return;
+      }
+
+      if (queueResult.matched && queueResult.sessionId) {
+        router.push(`/room/${queueResult.sessionId}`);
+        return;
+      }
+
+      const params = new URLSearchParams({
+        queueId: queueResult.queueId ?? "",
+        role,
+        domain,
+        level,
+      });
+      router.push(`/queue?${params.toString()}`);
     } catch {
       setError("Could not save your interview setup. Please try again.");
     } finally {
       setSubmitting(false);
     }
-  }
-
-  if (savedSetupId) {
-    return (
-      <Card className="mx-auto max-w-2xl">
-        <CardHeader>
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
-              <CheckCircle2 className="h-5 w-5" />
-            </span>
-            <div>
-              <CardTitle>Interview setup saved</CardTitle>
-              <CardDescription>
-                Your preferences, hardware status, and consent are recorded.
-              </CardDescription>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          <div className="grid gap-3 rounded-xl border border-border bg-muted/30 p-4 text-sm sm:grid-cols-2">
-            <div>
-              <span className="text-xs text-muted-foreground">Role</span>
-              <p className="font-semibold">
-                {role === "P1" ? "Interviewee (P1)" : "Interviewer (P2)"}
-              </p>
-            </div>
-            <div>
-              <span className="text-xs text-muted-foreground">
-                Domain &amp; Level
-              </span>
-              <p className="font-semibold">
-                {domain} &middot; {level}
-              </p>
-            </div>
-            <div>
-              <span className="text-xs text-muted-foreground">
-                Camera / Mic Check
-              </span>
-              <p className="font-semibold">
-                Camera: {mediaStatus.cameraChecked ? "Verified" : "Not checked"}
-                {" · "}
-                Mic: {mediaStatus.micChecked ? "Verified" : "Not checked"}
-              </p>
-            </div>
-            <div>
-              <span className="text-xs text-muted-foreground">
-                Transcription Consent
-              </span>
-              <p className="font-semibold text-emerald-700">Confirmed</p>
-            </div>
-          </div>
-
-          <Alert>
-            <AlertTitle>Phase 1 complete</AlertTitle>
-            <AlertDescription>
-              Waiting room matching (60-second peer queue / AI fallback) and
-              the live video room will connect here in Phase 2.
-            </AlertDescription>
-          </Alert>
-
-          <div className="flex flex-col gap-3 sm:flex-row">
-            <Button asChild>
-              <Link href="/dashboard">
-                Back to Dashboard
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setSavedSetupId(null)}
-            >
-              Configure another setup
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-    );
   }
 
   return (
@@ -382,8 +332,13 @@ export function SetupForm({ userId, initialDomain }: SetupFormProps) {
                   className="text-sm font-normal leading-relaxed text-foreground cursor-pointer"
                 >
                   I consent to live audio transcription during the interview for
-                  scoring and generating my feedback report. I understand video
-                  is streamed live only and is never recorded or saved.
+                  scoring and my feedback report, and understand that an outside
+                  speech-to-text service (Deepgram or browser speech
+                  recognition) processes my speech. When running code in the
+                  editor, an outside sandbox service (OnlineCompiler.io or
+                  Judge0) executes only the submitted code and test input (never
+                  your name or email). Video stays live-only and is never
+                  recorded or saved.
                 </Label>
               </div>
 
@@ -398,7 +353,7 @@ export function SetupForm({ userId, initialDomain }: SetupFormProps) {
                   className="w-full"
                 >
                   {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-                  {submitting ? "Saving setup..." : "Save setup & continue"}
+                  {submitting ? "Joining queue..." : "Find a partner & continue"}
                 </Button>
               </div>
             </CardContent>
@@ -411,7 +366,7 @@ export function SetupForm({ userId, initialDomain }: SetupFormProps) {
             <CardHeader>
               <CardTitle className="text-base">Session summary</CardTitle>
               <CardDescription>
-                Review your selections before saving.
+                Review your selections before joining the queue.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -475,7 +430,7 @@ export function SetupForm({ userId, initialDomain }: SetupFormProps) {
                   className="w-full"
                 >
                   {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-                  {submitting ? "Saving setup..." : "Save setup & continue"}
+                  {submitting ? "Joining queue..." : "Find a partner & continue"}
                 </Button>
                 <Button variant="ghost" asChild className="w-full">
                   <Link href="/dashboard">Back to Dashboard</Link>

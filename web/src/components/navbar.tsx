@@ -8,7 +8,9 @@ import {
   LogOut,
   Menu,
   Mic,
+  ShieldCheck,
   Sparkles,
+  Trophy,
   UserCircle,
   X,
 } from "lucide-react";
@@ -20,11 +22,13 @@ import { cn } from "@/lib/utils";
 interface NavbarProps {
   userEmail?: string | null;
   userName?: string | null;
+  isAdmin?: boolean;
 }
 
-const NAV_ITEMS = [
+const BASE_NAV_ITEMS = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/setup", label: "Start Interview", icon: Mic },
+  { href: "/leaderboards", label: "Leaderboards", icon: Trophy },
   { href: "/profile", label: "Profile", icon: UserCircle },
 ];
 
@@ -37,11 +41,15 @@ function getInitials(name?: string | null, email?: string | null): string {
   return source.slice(0, 2).toUpperCase();
 }
 
-export function Navbar({ userEmail, userName }: NavbarProps) {
+export function Navbar({ userEmail, userName, isAdmin = false }: NavbarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+
+  const navItems = isAdmin
+    ? [...BASE_NAV_ITEMS, { href: "/admin", label: "Admin", icon: ShieldCheck }]
+    : BASE_NAV_ITEMS;
 
   const displayLabel = userName?.trim() || userEmail || "Account";
   const initials = getInitials(userName, userEmail);
@@ -61,9 +69,9 @@ export function Navbar({ userEmail, userName }: NavbarProps) {
   }
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border/80 bg-card/90 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-border/80 bg-card/90 backdrop-blur-md print:hidden">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-        <div className="flex items-center gap-8">
+        <div className="flex items-center gap-6">
           <Link
             href="/dashboard"
             className="flex items-center gap-2.5 font-bold tracking-tight text-foreground"
@@ -75,14 +83,14 @@ export function Navbar({ userEmail, userName }: NavbarProps) {
           </Link>
 
           <nav className="hidden items-center gap-1 md:flex" aria-label="Primary">
-            {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+            {navItems.map(({ href, label, icon: Icon }) => {
               const active = pathname === href || pathname.startsWith(`${href}/`);
               return (
                 <Link
                   key={href}
                   href={href}
                   className={cn(
-                    "inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors",
+                    "inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
                     active
                       ? "bg-accent text-accent-foreground shadow-2xs"
                       : "text-muted-foreground hover:bg-muted/80 hover:text-foreground",
@@ -154,7 +162,7 @@ export function Navbar({ userEmail, userName }: NavbarProps) {
           )}
 
           <nav className="flex flex-col gap-1" aria-label="Mobile navigation">
-            {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+            {navItems.map(({ href, label, icon: Icon }) => {
               const active = pathname === href || pathname.startsWith(`${href}/`);
               return (
                 <Link
