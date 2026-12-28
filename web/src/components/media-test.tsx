@@ -6,6 +6,7 @@ import {
   Camera,
   CameraOff,
   CheckCircle2,
+  Lock,
   Mic,
   MicOff,
   RefreshCw,
@@ -22,6 +23,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
 
 export interface MediaTestStatus {
   cameraChecked: boolean;
@@ -36,6 +38,8 @@ interface DeviceOption {
   deviceId: string;
   label: string;
 }
+
+const METER_SEGMENTS = 12;
 
 export function MediaTest({ onStatusChange }: MediaTestProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -189,7 +193,7 @@ export function MediaTest({ onStatusChange }: MediaTestProps) {
 
       if (!navigator.mediaDevices?.getUserMedia) {
         setError(
-          "Your browser does not support camera and microphone access here. Use Chrome, Edge, or Safari over HTTPS or localhost.",
+          "Your browser does not support camera and microphone access here. Use Chrome, Edge, or Safari on localhost or HTTPS.",
         );
         return;
       }
@@ -212,7 +216,6 @@ export function MediaTest({ onStatusChange }: MediaTestProps) {
             audio: audioConstraint,
           });
         } catch {
-          // If combined request fails (e.g., desktop with mic only), try audio-only fallback.
           stream = await navigator.mediaDevices.getUserMedia({
             video: false,
             audio: audioConstraint,
@@ -240,7 +243,7 @@ export function MediaTest({ onStatusChange }: MediaTestProps) {
 
         if (!hasVideo && hasAudio) {
           setError(
-            "No camera detected — microphone test is active. Plug in a camera if you plan to use video.",
+            "No camera detected — microphone test is active. Plug in a webcam if you plan to use video.",
           );
         }
 
@@ -303,6 +306,9 @@ export function MediaTest({ onStatusChange }: MediaTestProps) {
     }
   }
 
+  const activeLevel = testing && micEnabled ? micLevel : 0;
+  const activeSegments = Math.round((activeLevel / 100) * METER_SEGMENTS);
+
   return (
     <div className="space-y-4">
       {error && (
@@ -312,10 +318,10 @@ export function MediaTest({ onStatusChange }: MediaTestProps) {
         </Alert>
       )}
 
-      <div className="grid gap-5 lg:grid-cols-5">
+      <div className="grid items-stretch gap-5 lg:grid-cols-12">
         {/* Video preview */}
-        <div className="lg:col-span-3">
-          <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-border bg-slate-950">
+        <div className="flex lg:col-span-7">
+          <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-border bg-slate-950 shadow-inner lg:aspect-auto lg:min-h-[260px]">
             <video
               ref={videoRef}
               autoPlay
@@ -325,42 +331,61 @@ export function MediaTest({ onStatusChange }: MediaTestProps) {
             />
 
             {(!testing || !cameraReady || !cameraEnabled) && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-slate-900/90 px-4 text-center text-slate-200">
-                <Video className="h-8 w-8 text-slate-400" />
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-slate-900/95 px-4 text-center text-slate-200">
+                <span className="flex h-12 w-12 items-center justify-center rounded-full bg-slate-800 text-slate-300">
+                  <Video className="h-6 w-6" />
+                </span>
                 <p className="text-sm font-medium">
                   {!testing
                     ? "Camera preview is off"
                     : !cameraReady
-                      ? "No camera active"
+                      ? "No camera detected"
                       : "Camera paused"}
                 </p>
-                <p className="max-w-xs text-xs text-slate-400">
-                  Preview stays in your browser only. Video is never recorded or
-                  saved.
+                <p className="max-w-xs text-xs leading-relaxed text-slate-400">
+                  Click &ldquo;Start camera &amp; mic test&rdquo; to preview
+                  yourself locally. Video is never saved.
                 </p>
               </div>
             )}
 
-            {testing && (
-              <div className="absolute left-3 top-3 flex gap-2">
-                <Badge variant={cameraReady && cameraEnabled ? "success" : "secondary"}>
-                  {cameraReady && cameraEnabled ? "Camera live" : "Camera off"}
+            <div className="absolute left-3 right-3 top-3 flex items-center justify-between gap-2">
+              {testing ? (
+                <Badge
+                  variant={cameraReady && cameraEnabled ? "success" : "secondary"}
+                >
+                  <span
+                    className={cn(
+                      "h-1.5 w-1.5 rounded-full",
+                      cameraReady && cameraEnabled
+                        ? "bg-emerald-500 animate-pulse"
+                        : "bg-slate-400",
+                    )}
+                  />
+                  {cameraReady && cameraEnabled ? "Local Live" : "Camera Off"}
                 </Badge>
-              </div>
-            )}
+              ) : (
+                <span />
+              )}
+
+              <span className="inline-flex items-center gap-1 rounded-full bg-slate-900/75 px-2.5 py-1 text-[11px] font-medium text-slate-200 backdrop-blur-xs">
+                <Lock className="h-3 w-3" />
+                Never saved
+              </span>
+            </div>
           </div>
         </div>
 
-        {/* Mic level & controls */}
-        <div className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-muted/25 p-4 lg:col-span-2">
+        {/* Mic equalizer & device controls */}
+        <div className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-muted/25 p-4 lg:col-span-5">
           <div className="space-y-4">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-sm font-semibold text-foreground">
                 Device status
               </span>
               <div className="flex flex-wrap gap-1.5">
                 <Badge variant={cameraReady ? "success" : "outline"}>
-                  {cameraReady ? "Camera OK" : "Camera untested"}
+                  {cameraReady ? "Cam OK" : "Cam untested"}
                 </Badge>
                 <Badge
                   variant={
@@ -374,40 +399,55 @@ export function MediaTest({ onStatusChange }: MediaTestProps) {
                   {micReady && micDetected
                     ? "Mic OK"
                     : micReady
-                      ? "Speak to test mic"
+                      ? "Speak now"
                       : "Mic untested"}
                 </Badge>
               </div>
             </div>
 
-            <div className="space-y-2">
+            {/* Segmented mic meter */}
+            <div className="space-y-2 rounded-lg border border-border bg-card p-3">
               <div className="flex items-center justify-between text-xs text-muted-foreground">
-                <span>Microphone input level</span>
-                <span>{testing && micEnabled ? `${micLevel}%` : "Off"}</span>
+                <span>Microphone input</span>
+                <span className="font-medium text-foreground">
+                  {testing ? (micEnabled ? `${activeLevel}%` : "Muted") : "Off"}
+                </span>
               </div>
               <div
-                className="h-3 w-full overflow-hidden rounded-full bg-secondary"
+                className="grid grid-cols-12 gap-1"
                 role="progressbar"
-                aria-valuenow={testing && micEnabled ? micLevel : 0}
+                aria-valuenow={activeLevel}
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-label="Microphone volume meter"
               >
-                <div
-                  className="h-full rounded-full bg-emerald-500 transition-[width] duration-75"
-                  style={{
-                    width: `${testing && micEnabled ? micLevel : 0}%`,
-                  }}
-                />
+                {Array.from({ length: METER_SEGMENTS }).map((_, idx) => {
+                  const lit = idx < activeSegments;
+                  const barColor =
+                    idx >= 10
+                      ? "bg-amber-500"
+                      : lit
+                        ? "bg-emerald-500"
+                        : "bg-secondary";
+                  return (
+                    <span
+                      key={idx}
+                      className={cn(
+                        "h-3 rounded-xs transition-colors duration-75",
+                        barColor,
+                      )}
+                    />
+                  );
+                })}
               </div>
               {micDetected ? (
-                <p className="flex items-center gap-1.5 text-xs text-emerald-700">
+                <p className="flex items-center gap-1.5 text-xs font-medium text-emerald-700">
                   <CheckCircle2 className="h-3.5 w-3.5" />
                   Audio signal detected cleanly.
                 </p>
               ) : (
                 <p className="text-xs text-muted-foreground">
-                  Start the test and say a short sentence to verify your mic.
+                  Start the test and speak a sentence to confirm your mic works.
                 </p>
               )}
             </div>
@@ -417,7 +457,10 @@ export function MediaTest({ onStatusChange }: MediaTestProps) {
                 <Label htmlFor="select-camera" className="text-xs">
                   Camera
                 </Label>
-                <Select value={selectedCameraId} onValueChange={handleCameraChange}>
+                <Select
+                  value={selectedCameraId}
+                  onValueChange={handleCameraChange}
+                >
                   <SelectTrigger id="select-camera" className="h-9 text-xs">
                     <SelectValue placeholder="Choose camera" />
                   </SelectTrigger>
@@ -453,7 +496,7 @@ export function MediaTest({ onStatusChange }: MediaTestProps) {
             )}
           </div>
 
-          <div className="flex flex-wrap gap-2 pt-2">
+          <div className="flex flex-wrap gap-2">
             {!testing ? (
               <Button
                 type="button"
@@ -467,7 +510,7 @@ export function MediaTest({ onStatusChange }: MediaTestProps) {
                 className="w-full"
               >
                 <RefreshCw
-                  className={`h-4 w-4 ${starting ? "animate-spin" : ""}`}
+                  className={cn("h-4 w-4", starting && "animate-spin")}
                 />
                 {starting ? "Starting devices..." : "Start camera & mic test"}
               </Button>

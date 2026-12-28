@@ -1,8 +1,13 @@
 import { createClient } from "@/lib/supabase/server";
 import { getSupabaseEnv } from "@/lib/supabase/env";
+import { DOMAINS, type Domain } from "@/types/database";
 import { SetupForm } from "@/components/setup-form";
 
-export default async function SetupPage() {
+interface SetupPageProps {
+  searchParams: Promise<{ domain?: string }>;
+}
+
+export default async function SetupPage({ searchParams }: SetupPageProps) {
   if (!getSupabaseEnv().isConfigured) {
     return null;
   }
@@ -16,8 +21,14 @@ export default async function SetupPage() {
     return null;
   }
 
+  const params = await searchParams;
+  const rawDomain = params.domain;
+  const initialDomain = DOMAINS.includes(rawDomain as Domain)
+    ? (rawDomain as Domain)
+    : undefined;
+
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
+    <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
           Interview Setup
@@ -28,7 +39,7 @@ export default async function SetupPage() {
         </p>
       </div>
 
-      <SetupForm userId={user.id} />
+      <SetupForm userId={user.id} initialDomain={initialDomain} />
     </div>
   );
 }

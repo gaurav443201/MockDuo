@@ -7,7 +7,9 @@ import {
   CheckCircle2,
   ExternalLink,
   FileText,
+  GraduationCap,
   Loader2,
+  Lock,
   Plus,
   Trash2,
   Upload,
@@ -34,6 +36,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
 
 interface ProfileFormProps {
   userId: string;
@@ -46,12 +49,14 @@ const MAX_PDF_BYTES = 5 * 1024 * 1024;
 const SUGGESTED_SKILLS = [
   "React",
   "TypeScript",
+  "Next.js",
   "Python",
   "Java",
   "C++",
   "DSA",
   "SQL",
   "Machine Learning",
+  "System Design",
 ];
 
 async function isValidPdfFile(file: File): Promise<boolean> {
@@ -61,10 +66,18 @@ async function isValidPdfFile(file: File): Promise<boolean> {
     return false;
   }
 
-  // Verify the PDF magic header (%PDF) so non-PDF files renamed to .pdf are rejected.
   const headerBuffer = await file.slice(0, 4).arrayBuffer();
   const header = new TextDecoder().decode(headerBuffer);
   return header === "%PDF";
+}
+
+function getInitials(name: string, email: string): string {
+  const source = name.trim() || email.split("@")[0] || "MD";
+  const parts = source.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  }
+  return source.slice(0, 2).toUpperCase();
 }
 
 export function ProfileForm({
@@ -93,6 +106,7 @@ export function ProfileForm({
     initialProfile?.resume_updated_at || null,
   );
 
+  const [dragOver, setDragOver] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploadingResume, setUploadingResume] = useState(false);
   const [openingResume, setOpeningResume] = useState(false);
@@ -166,13 +180,7 @@ export function ProfileForm({
     }
   }
 
-  async function handleResumeUpload(
-    event: React.ChangeEvent<HTMLInputElement>,
-  ) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
-
+  async function uploadPdfFile(file: File) {
     setError(null);
     setSuccess(null);
 
@@ -234,6 +242,26 @@ export function ProfileForm({
     }
   }
 
+  async function handleResumeInputChange(
+    event: React.ChangeEvent<HTMLInputElement>,
+  ) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (file) {
+      await uploadPdfFile(file);
+    }
+  }
+
+  async function handleDrop(event: React.DragEvent<HTMLLabelElement>) {
+    event.preventDefault();
+    setDragOver(false);
+    if (uploadingResume) return;
+    const file = event.dataTransfer.files?.[0];
+    if (file) {
+      await uploadPdfFile(file);
+    }
+  }
+
   async function handleOpenResume() {
     if (!resumePath) return;
     setError(null);
@@ -247,7 +275,8 @@ export function ProfileForm({
 
       if (signedError || !data?.signedUrl) {
         setError(
-          signedError?.message || "Could not generate a private link for your PDF.",
+          signedError?.message ||
+            "Could not generate a private link for your PDF.",
         );
         return;
       }
@@ -303,6 +332,8 @@ export function ProfileForm({
     }
   }
 
+  const initials = getInitials(fullName, userEmail);
+
   return (
     <div className="space-y-6">
       {error && (
@@ -319,238 +350,324 @@ export function ProfileForm({
         </Alert>
       )}
 
-      {/* Profile Details Card */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Personal &amp; academic details</CardTitle>
-          <CardDescription>
-            Keep your details current so interviewers have context during live
-            practice sessions.
-          </CardDescription>
-        </CardHeader>
+      <div className="grid gap-6 lg:grid-cols-12">
+        {/* Left column: Profile Details */}
+        <div className="lg:col-span-7">
+          <Card>
+            <CardHeader>
+              <CardTitle>Personal &amp; academic details</CardTitle>
+              <CardDescription>
+                Shared only with your matched interviewer during a live room.
+              </CardDescription>
+            </CardHeader>
 
-        <form onSubmit={handleSaveProfile}>
-          <CardContent className="space-y-5">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="profile-name">Full name</Label>
-                <Input
-                  id="profile-name"
-                  type="text"
-                  placeholder="Aarav Sharma"
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  required
-                />
-              </div>
+            <form onSubmit={handleSaveProfile}>
+              <CardContent className="space-y-5">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="profile-name">Full name</Label>
+                    <Input
+                      id="profile-name"
+                      type="text"
+                      placeholder="Aarav Sharma"
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      required
+                    />
+                  </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="profile-email">Account email</Label>
-                <Input
-                  id="profile-email"
-                  type="email"
-                  value={userEmail}
-                  disabled
-                />
-              </div>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="profile-college">College / University</Label>
-                <Input
-                  id="profile-college"
-                  type="text"
-                  placeholder="e.g., NIT Trichy / Delhi University"
-                  value={college}
-                  onChange={(e) => setCollege(e.target.value)}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="profile-year">Current year / status</Label>
-                <Select value={year} onValueChange={setYear}>
-                  <SelectTrigger id="profile-year">
-                    <SelectValue placeholder="Select your year" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {ACADEMIC_YEARS.map((item) => (
-                      <SelectItem key={item} value={item}>
-                        {item}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <div className="space-y-2.5">
-              <Label htmlFor="profile-skill-input">Skills</Label>
-              <div className="flex gap-2">
-                <Input
-                  id="profile-skill-input"
-                  type="text"
-                  placeholder="Type a skill (e.g., Next.js) and press Enter"
-                  value={skillInput}
-                  onChange={(e) => setSkillInput(e.target.value)}
-                  onKeyDown={handleSkillKeyDown}
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => addSkill(skillInput)}
-                >
-                  <Plus className="h-4 w-4" />
-                  Add
-                </Button>
-              </div>
-
-              {skills.length > 0 && (
-                <div className="flex flex-wrap gap-2 pt-1">
-                  {skills.map((skill) => (
-                    <Badge
-                      key={skill}
-                      variant="secondary"
-                      className="gap-1.5 py-1 pl-3 pr-2 text-xs"
-                    >
-                      <span>{skill}</span>
-                      <button
-                        type="button"
-                        onClick={() => removeSkill(skill)}
-                        className="rounded-full p-0.5 hover:bg-foreground/10 cursor-pointer"
-                        aria-label={`Remove ${skill}`}
-                      >
-                        <X className="h-3 w-3" />
-                      </button>
-                    </Badge>
-                  ))}
+                  <div className="space-y-2">
+                    <Label htmlFor="profile-email">Account email</Label>
+                    <Input
+                      id="profile-email"
+                      type="email"
+                      value={userEmail}
+                      disabled
+                    />
+                  </div>
                 </div>
-              )}
 
-              <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                <span className="text-xs text-muted-foreground">
-                  Quick add:
-                </span>
-                {SUGGESTED_SKILLS.filter(
-                  (item) =>
-                    !skills.some((s) => s.toLowerCase() === item.toLowerCase()),
-                ).map((item) => (
-                  <button
-                    key={item}
-                    type="button"
-                    onClick={() => addSkill(item)}
-                    className="rounded-md border border-border bg-background px-2 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground cursor-pointer"
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="profile-college">
+                      College / University
+                    </Label>
+                    <Input
+                      id="profile-college"
+                      type="text"
+                      placeholder="e.g., NIT Trichy / Delhi University"
+                      value={college}
+                      onChange={(e) => setCollege(e.target.value)}
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="profile-year">Current year / status</Label>
+                    <Select value={year} onValueChange={setYear}>
+                      <SelectTrigger id="profile-year">
+                        <SelectValue placeholder="Select your year" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {ACADEMIC_YEARS.map((item) => (
+                          <SelectItem key={item} value={item}>
+                            {item}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="profile-skill-input">Skills</Label>
+                    <span className="text-xs text-muted-foreground">
+                      {skills.length} / 25
+                    </span>
+                  </div>
+
+                  <div className="flex gap-2">
+                    <Input
+                      id="profile-skill-input"
+                      type="text"
+                      placeholder="Type a skill (e.g., Next.js) and press Enter"
+                      value={skillInput}
+                      onChange={(e) => setSkillInput(e.target.value)}
+                      onKeyDown={handleSkillKeyDown}
+                      className="min-w-0 flex-1"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => addSkill(skillInput)}
+                      className="shrink-0"
+                    >
+                      <Plus className="h-4 w-4" />
+                      Add
+                    </Button>
+                  </div>
+
+                  {skills.length > 0 && (
+                    <div className="flex flex-wrap gap-2 rounded-xl border border-border bg-muted/25 p-3">
+                      {skills.map((skill) => (
+                        <Badge
+                          key={skill}
+                          variant="secondary"
+                          className="gap-1.5 py-1 pl-3 pr-2 text-xs"
+                        >
+                          <span>{skill}</span>
+                          <button
+                            type="button"
+                            onClick={() => removeSkill(skill)}
+                            className="rounded-full p-0.5 hover:bg-foreground/10 cursor-pointer"
+                            aria-label={`Remove ${skill}`}
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </Badge>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-xs text-muted-foreground">
+                      Quick add:
+                    </span>
+                    {SUGGESTED_SKILLS.filter(
+                      (item) =>
+                        !skills.some(
+                          (s) => s.toLowerCase() === item.toLowerCase(),
+                        ),
+                    ).map((item) => (
+                      <button
+                        key={item}
+                        type="button"
+                        onClick={() => addSkill(item)}
+                        className="rounded-md border border-border bg-background px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:bg-accent hover:text-accent-foreground cursor-pointer"
+                      >
+                        + {item}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex justify-end border-t border-border pt-4">
+                  <Button
+                    type="submit"
+                    disabled={saving}
+                    className="w-full sm:w-auto"
                   >
-                    + {item}
-                  </button>
-                ))}
-              </div>
-            </div>
+                    {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+                    {saving ? "Saving changes..." : "Save profile"}
+                  </Button>
+                </div>
+              </CardContent>
+            </form>
+          </Card>
+        </div>
 
-            <div className="flex justify-end pt-2">
-              <Button type="submit" disabled={saving} className="w-full sm:w-auto">
-                {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-                {saving ? "Saving..." : "Save profile"}
-              </Button>
-            </div>
-          </CardContent>
-        </form>
-      </Card>
-
-      {/* Private Resume Card */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Private PDF resume</CardTitle>
-          <CardDescription>
-            Stored in a private bucket accessible only to your authenticated
-            account (PDF only, max 5 MB).
-          </CardDescription>
-        </CardHeader>
-
-        <CardContent className="space-y-4">
-          {resumePath ? (
-            <div className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-muted/30 p-4 sm:flex-row sm:items-center">
-              <div className="flex items-start gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
-                  <FileText className="h-5 w-5" />
+        {/* Right column: Preview + Private PDF Resume */}
+        <div className="space-y-6 lg:col-span-5">
+          {/* Student Card Preview */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base">Profile card preview</CardTitle>
+              <CardDescription>
+                How your name and background appear in MockDuo.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex items-center gap-3.5">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary">
+                  {initials}
                 </div>
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-foreground">
-                    {resumeFilename || "resume.pdf"}
+                  <p className="truncate font-semibold text-foreground">
+                    {fullName.trim() || "Your Name"}
                   </p>
-                  <p className="text-xs text-muted-foreground">
-                    {resumeUpdatedAt
-                      ? `Uploaded ${new Date(resumeUpdatedAt).toLocaleString()}`
-                      : "Stored privately"}
+                  <p className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
+                    <GraduationCap className="h-3.5 w-3.5 shrink-0" />
+                    {college.trim() || "Add college"}
+                    {year ? ` · ${year}` : ""}
                   </p>
                 </div>
               </div>
 
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleOpenResume}
-                  disabled={openingResume}
-                >
-                  {openingResume ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <ExternalLink className="h-4 w-4" />
+              {skills.length > 0 ? (
+                <div className="flex flex-wrap gap-1.5">
+                  {skills.slice(0, 8).map((skill) => (
+                    <Badge key={skill} variant="outline" className="text-[11px]">
+                      {skill}
+                    </Badge>
+                  ))}
+                  {skills.length > 8 && (
+                    <Badge variant="secondary" className="text-[11px]">
+                      +{skills.length - 8} more
+                    </Badge>
                   )}
-                  View PDF
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleDeleteResume}
-                  disabled={deletingResume}
-                  className="text-destructive hover:text-destructive"
-                >
-                  {deletingResume ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Trash2 className="h-4 w-4" />
-                  )}
-                  Remove
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <div className="rounded-xl border border-dashed border-border p-5 text-center text-sm text-muted-foreground">
-              No resume uploaded yet.
-            </div>
-          )}
-
-          <div>
-            <Label
-              htmlFor="resume-upload"
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-input bg-background px-4 py-2 text-sm font-medium shadow-xs transition-colors hover:bg-accent hover:text-accent-foreground cursor-pointer"
-            >
-              {uploadingResume ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
+                </div>
               ) : (
-                <Upload className="h-4 w-4" />
+                <p className="text-xs text-muted-foreground">
+                  Add skills to highlight your strengths.
+                </p>
               )}
-              {uploadingResume
-                ? "Uploading PDF..."
-                : resumePath
-                  ? "Replace resume PDF"
-                  : "Upload resume PDF"}
-            </Label>
-            <input
-              id="resume-upload"
-              type="file"
-              accept="application/pdf,.pdf"
-              onChange={handleResumeUpload}
-              disabled={uploadingResume}
-              className="sr-only"
-            />
-          </div>
-        </CardContent>
-      </Card>
+            </CardContent>
+          </Card>
+
+          {/* Private Resume Upload Card */}
+          <Card>
+            <CardHeader>
+              <div className="flex items-center justify-between gap-2">
+                <CardTitle className="text-base">Private PDF resume</CardTitle>
+                <Badge variant="success" className="text-[11px]">
+                  <Lock className="h-3 w-3" />
+                  Private
+                </Badge>
+              </div>
+              <CardDescription>
+                Stored in an access-controlled bucket (PDF only, max 5 MB).
+              </CardDescription>
+            </CardHeader>
+
+            <CardContent className="space-y-4">
+              {resumePath && (
+                <div className="space-y-3 rounded-xl border border-border bg-muted/30 p-4">
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent text-accent-foreground">
+                      <FileText className="h-5 w-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-foreground">
+                        {resumeFilename || "resume.pdf"}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {resumeUpdatedAt
+                          ? `Uploaded ${new Date(resumeUpdatedAt).toLocaleString()}`
+                          : "Stored privately"}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={handleOpenResume}
+                      disabled={openingResume}
+                      className="flex-1"
+                    >
+                      {openingResume ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <ExternalLink className="h-4 w-4" />
+                      )}
+                      View PDF
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={handleDeleteResume}
+                      disabled={deletingResume}
+                      className="text-destructive hover:text-destructive"
+                    >
+                      {deletingResume ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <Trash2 className="h-4 w-4" />
+                      )}
+                      Remove
+                    </Button>
+                  </div>
+                </div>
+              )}
+
+              <label
+                htmlFor="resume-upload"
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragOver(true);
+                }}
+                onDragLeave={() => setDragOver(false)}
+                onDrop={handleDrop}
+                className={cn(
+                  "flex flex-col items-center justify-center rounded-xl border-2 border-dashed px-4 py-6 text-center transition-colors cursor-pointer",
+                  dragOver
+                    ? "border-primary bg-accent/60"
+                    : "border-border bg-muted/20 hover:border-primary/50 hover:bg-muted/40",
+                )}
+              >
+                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-background border border-border text-primary shadow-2xs">
+                  {uploadingResume ? (
+                    <Loader2 className="h-5 w-5 animate-spin" />
+                  ) : (
+                    <Upload className="h-5 w-5" />
+                  )}
+                </span>
+                <p className="mt-3 text-sm font-medium text-foreground">
+                  {uploadingResume
+                    ? "Uploading private PDF..."
+                    : resumePath
+                      ? "Click or drag to replace PDF"
+                      : "Click or drag your resume PDF"}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Only `.pdf` files up to 5 MB are accepted
+                </p>
+                <input
+                  id="resume-upload"
+                  type="file"
+                  accept="application/pdf,.pdf"
+                  onChange={handleResumeInputChange}
+                  disabled={uploadingResume}
+                  className="sr-only"
+                />
+              </label>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
     </div>
   );
 }

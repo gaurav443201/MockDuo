@@ -50,7 +50,7 @@ export default async function ProtectedLayout({
         userEmail={user.email}
         userName={profile?.full_name || fallbackName}
       />
-      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
+      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
         {children}
       </main>
     </div>

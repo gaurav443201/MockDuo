@@ -29,13 +29,13 @@ export default async function ProfilePage() {
       : "";
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
           Your Profile
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Update your college details, technical skills, and private resume PDF.
+          Update your college details, technical skills, and private PDF resume.
         </p>
       </div>
 

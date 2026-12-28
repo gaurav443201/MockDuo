@@ -9,7 +9,9 @@ export function SupabaseConfigBanner() {
       <AlertDescription>
         Copy <code>.env.example</code> to <code>.env.local</code> inside{" "}
         <code>web/</code> and add your <code>NEXT_PUBLIC_SUPABASE_URL</code> and{" "}
-        <code>NEXT_PUBLIC_SUPABASE_ANON_KEY</code>, then restart the dev server.
+        <code>NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY</code> (or{" "}
+        <code>NEXT_PUBLIC_SUPABASE_ANON_KEY</code>), then restart the dev
+        server.
       </AlertDescription>
     </Alert>
   );
