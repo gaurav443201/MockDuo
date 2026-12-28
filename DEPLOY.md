@@ -49,7 +49,7 @@ Before pushing anything, double-check that local `.env*` files and the third-par
    git check-ignore -v reference/ web/.env.local
    ```
    Confirm `reference/` and `web/.env.local` show as matched by `.gitignore` and do **not** appear in `git status`.
-2. Create an `amplify.yml` file in the **repository root** (`C:\PROGRAMMING\PROJECTS\MockDuo\amplify.yml`) with this exact content:
+2. An `amplify.yml` file already exists in the **repository root** (`C:\PROGRAMMING\PROJECTS\MockDuo\amplify.yml`):
    ```yaml
    version: 1
    applications:
@@ -58,14 +58,16 @@ Before pushing anything, double-check that local `.env*` files and the third-par
          phases:
            preBuild:
              commands:
+               - command -v nvm >/dev/null 2>&1 && (nvm use 22 || nvm install 22) || true
+               - node -v
                - npm ci
            build:
              commands:
                - set +x
                - env | grep -E '^(NEXT_PUBLIC_SUPABASE_URL|NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY|OPENAI_MODEL|LIVEKIT_URL|LIVEKIT_API_KEY|CODE_RUNNER_URL|JUDGE0_API_URL|JUDGE0_API_HOST|DAILY_CODE_RUN_LIMIT|DAILY_AI_SESSION_LIMIT|DAILY_AI_CALL_CAP)=' > .env.production || true
                - |
-                 if [ -n "$secrets" ] && command -v jq >/dev/null 2>&1; then
-                   echo "$secrets" | jq -r 'to_entries[] | "\(.key)=\(.value)"' >> .env.production
+                 if [ -n "$secrets" ]; then
+                   node -e "const s = JSON.parse(process.env.secrets || '{}'); const fs = require('fs'); fs.appendFileSync('.env.production', Object.entries(s).map(([k, v]) => k + '=' + String(v)).join('\n') + '\n');"
                  else
                    env | grep -E '^(SUPABASE_SERVICE_ROLE_KEY|OPENAI_API_KEY|LIVEKIT_API_SECRET|DEEPGRAM_API_KEY|CODE_RUNNER_API_KEY|JUDGE0_API_KEY)=' >> .env.production || true
                  fi

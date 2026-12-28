@@ -1,0 +1,29 @@
+version: 1
+applications:
+  - appRoot: web
+    frontend:
+      phases:
+        preBuild:
+          commands:
+            - command -v nvm >/dev/null 2>&1 && (nvm use 22 || nvm install 22) || true
+            - node -v
+            - npm ci
+        build:
+          commands:
+            - set +x
+            - env | grep -E '^(NEXT_PUBLIC_SUPABASE_URL|NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY|OPENAI_MODEL|LIVEKIT_URL|LIVEKIT_API_KEY|CODE_RUNNER_URL|JUDGE0_API_URL|JUDGE0_API_HOST|DAILY_CODE_RUN_LIMIT|DAILY_AI_SESSION_LIMIT|DAILY_AI_CALL_CAP)=' > .env.production || true
+            - |
+              if [ -n "$secrets" ]; then
+                node -e "const s = JSON.parse(process.env.secrets || '{}'); const fs = require('fs'); fs.appendFileSync('.env.production', Object.entries(s).map(([k, v]) => k + '=' + String(v)).join('\n') + '\n');"
+              else
+                env | grep -E '^(SUPABASE_SERVICE_ROLE_KEY|OPENAI_API_KEY|LIVEKIT_API_SECRET|DEEPGRAM_API_KEY|CODE_RUNNER_API_KEY|JUDGE0_API_KEY)=' >> .env.production || true
+              fi
+            - npm run build
+      artifacts:
+        baseDirectory: web/.next
+        files:
+          - '**/*'
+      cache:
+        paths:
+          - web/node_modules/**/*
+          - web/.next/cache/**/*
